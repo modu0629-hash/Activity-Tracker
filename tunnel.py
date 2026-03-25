@@ -77,18 +77,21 @@ def start_tunnel(port=5555, on_url_ready=None):
             )
 
             # Parse output to find the tunnel URL
+            url_notified = False
             for line in iter(_tunnel_process.stdout.readline, ""):
                 line = line.strip()
                 if line:
                     logger.debug(f"cloudflared: {line}")
 
-                # Look for the trycloudflare.com URL
-                match = re.search(r"(https://[a-zA-Z0-9\-]+\.trycloudflare\.com)", line)
-                if match:
-                    _tunnel_url = match.group(1)
-                    logger.info(f"Tunnel URL: {_tunnel_url}")
-                    if on_url_ready:
-                        on_url_ready(_tunnel_url)
+                # Look for the trycloudflare.com URL (notify once only)
+                if not url_notified:
+                    match = re.search(r"(https://[a-zA-Z0-9\-]+\.trycloudflare\.com)", line)
+                    if match:
+                        _tunnel_url = match.group(1)
+                        logger.info(f"Tunnel URL: {_tunnel_url}")
+                        url_notified = True
+                        if on_url_ready:
+                            on_url_ready(_tunnel_url)
 
             _tunnel_process.wait()
             logger.info("Tunnel process exited")
