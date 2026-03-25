@@ -40,6 +40,18 @@ def set_tunnel_url(url):
     _tunnel_url = url
 
 
+def _get_dashboard_url(base_url=None):
+    """토큰이 포함된 대시보드 URL 생성."""
+    url = base_url or _tunnel_url
+    if not url:
+        return None
+    config = load_config()
+    token = config.get("dashboard", {}).get("auto_login_token", "")
+    if token:
+        return f"{url}?token={token}"
+    return url
+
+
 def _format_duration(seconds):
     if not seconds:
         return "-"
@@ -182,7 +194,7 @@ async def cmd_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = f"대시보드 접속\n\n로컬: http://localhost:{port}"
 
     if _tunnel_url:
-        text += f"\n외부: {_tunnel_url}"
+        text += f"\n외부: {_get_dashboard_url()}"
     else:
         text += "\n\n(Cloudflare Tunnel이 아직 연결되지 않았습니다)"
 
@@ -224,7 +236,7 @@ def notify_pc_started():
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     text = f"PC가 켜졌습니다!\n시간: {now}"
     if _tunnel_url:
-        text += f"\n대시보드: {_tunnel_url}"
+        text += f"\n대시보드: {_get_dashboard_url()}"
 
     try:
         loop = asyncio.new_event_loop()
@@ -257,7 +269,8 @@ def notify_pc_stopped():
 def notify_tunnel_url(url):
     """Tunnel URL 알림"""
     set_tunnel_url(url)
-    text = f"외부 접속 URL이 생성되었습니다!\n{url}"
+    dashboard_url = _get_dashboard_url(url)
+    text = f"대시보드가 준비되었습니다!\n{dashboard_url}"
     try:
         loop = asyncio.new_event_loop()
         loop.run_until_complete(_send_message(text))

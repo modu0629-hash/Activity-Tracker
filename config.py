@@ -44,6 +44,10 @@ def ensure_dashboard_secrets(config):
         config["dashboard"]["secret_key"] = secrets.token_hex(32)
         changed = True
 
+    if not config["dashboard"].get("auto_login_token"):
+        config["dashboard"]["auto_login_token"] = secrets.token_urlsafe(32)
+        changed = True
+
     if not config["dashboard"].get("password"):
         raw_password = secrets.token_urlsafe(12)
         from werkzeug.security import generate_password_hash

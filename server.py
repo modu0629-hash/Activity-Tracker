@@ -47,10 +47,26 @@ def safe_int(value, default, min_val, max_val):
         return default
 
 
+def _check_auto_login_token():
+    """URL의 token 파라미터로 자동 로그인 처리."""
+    token = request.args.get("token")
+    if token:
+        from config import load_config
+        config = load_config()
+        valid_token = config.get("dashboard", {}).get("auto_login_token", "")
+        if valid_token and token == valid_token:
+            session["authenticated"] = True
+            session.permanent = True
+            return True
+    return False
+
+
 def login_required(f):
     """Decorator: redirect to login page if not authenticated."""
     @wraps(f)
     def decorated(*args, **kwargs):
+        if not session.get("authenticated"):
+            _check_auto_login_token()
         if not session.get("authenticated"):
             if request.path.startswith("/api/"):
                 return jsonify({"error": "Unauthorized"}), 401
