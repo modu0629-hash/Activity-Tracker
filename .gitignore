@@ -1,0 +1,5 @@
+config.json
+data/
+bin/
+__pycache__/
+*.db

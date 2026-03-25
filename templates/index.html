@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activity Tracker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+    <style>
+        :root {
+            --bg: #0f1117;
+            --surface: #1a1d27;
+            --surface2: #232733;
+            --border: #2d3140;
+            --text: #e4e6ed;
+            --text2: #8b8fa3;
+            --accent: #6c5ce7;
+            --accent2: #a29bfe;
+            --green: #00b894;
+            --red: #ff6b6b;
+            --orange: #fdcb6e;
+            --blue: #74b9ff;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 16px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 24px;
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            background: var(--surface);
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* Cards */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .card-title {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text2);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .card-value {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+
+        .card-sub {
+            font-size: 0.85rem;
+            color: var(--text2);
+            margin-top: 4px;
+        }
+
+        /* Current Activity */
+        .current-activity {
+            background: linear-gradient(135deg, #1e2030, #252940);
+            border: 1px solid var(--accent);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .current-activity .label {
+            font-size: 0.8rem;
+            color: var(--accent2);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .current-activity .app-name {
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .current-activity .window-title {
+            font-size: 0.9rem;
+            color: var(--text2);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 20px;
+            background: var(--surface);
+            border-radius: 10px;
+            padding: 4px;
+            overflow-x: auto;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: none;
+            background: none;
+            color: var(--text2);
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+
+        .tab.active {
+            background: var(--accent);
+            color: white;
+        }
+
+        .tab:hover:not(.active) {
+            color: var(--text);
+            background: var(--surface2);
+        }
+
+        /* Tables */
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            text-align: left;
+            padding: 12px 16px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text2);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        td {
+            padding: 12px 16px;
+            font-size: 0.9rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        tr:hover td {
+            background: var(--surface2);
+        }
+
+        .app-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .app-bar-name {
+            width: 140px;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .app-bar-fill {
+            flex: 1;
+            height: 28px;
+            background: var(--surface2);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .app-bar-inner {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            min-width: fit-content;
+            transition: width 0.5s ease;
+        }
+
+        /* Period selector */
+        .period-select {
+            background: var(--surface2);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+
+        /* Session list */
+        .session-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .session-date { font-weight: 600; }
+        .session-time { color: var(--text2); font-size: 0.85rem; }
+        .session-duration {
+            padding: 4px 12px;
+            background: var(--surface2);
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        .search-item {
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .search-query {
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .search-meta {
+            font-size: 0.8rem;
+            color: var(--text2);
+        }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: var(--text2);
+        }
+
+        /* Browser tag */
+        .browser-tag {
+            display: inline-block;
+            padding: 2px 8px;
+            background: var(--surface2);
+            border-radius: 4px;
+            font-size: 0.75rem;
+            color: var(--accent2);
+        }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .container { padding: 12px; }
+            header h1 { font-size: 1.2rem; }
+            .card-value { font-size: 1.5rem; }
+            .current-activity .app-name { font-size: 1.1rem; }
+            .app-bar-name { width: 100px; font-size: 0.8rem; }
+            th, td { padding: 8px 10px; font-size: 0.8rem; }
+        }
+
+        /* Live indicator */
+        .live-feed {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .live-item {
+            padding: 8px 12px;
+            border-left: 3px solid var(--accent);
+            margin-bottom: 8px;
+            background: var(--surface2);
+            border-radius: 0 8px 8px 0;
+            font-size: 0.85rem;
+        }
+
+        .live-item .time {
+            font-size: 0.75rem;
+            color: var(--text2);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Activity Tracker</h1>
+            <div style="display:flex; align-items:center; gap:12px;">
+                <div class="status-badge">
+                    <div class="status-dot" id="statusDot"></div>
+                    <span id="statusText">Connected</span>
+                </div>
+                <a href="/logout" style="padding:6px 14px; background:var(--surface); border:1px solid var(--border); border-radius:20px; color:var(--text2); text-decoration:none; font-size:0.85rem;">Logout</a>
+            </div>
+        </header>
+
+        <!-- Tunnel URL Banner -->
+        <div id="tunnelBanner" style="display:none; background:var(--surface); border:1px solid var(--green); border-radius:10px; padding:12px 20px; margin-bottom:16px; font-size:0.85rem;">
+            🌐 외부 접속: <a id="tunnelLink" href="#" target="_blank" style="color:var(--accent2); text-decoration:underline;"></a>
+        </div>
+
+        <!-- Current Activity -->
+        <div class="current-activity">
+            <div class="label">LIVE — 현재 활동</div>
+            <div class="app-name" id="currentApp">Loading...</div>
+            <div class="window-title" id="currentTitle">-</div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="grid">
+            <div class="card">
+                <div class="card-title">오늘 사용 시간</div>
+                <div class="card-value" id="uptimeValue">--:--</div>
+                <div class="card-sub" id="sessionStart">-</div>
+            </div>
+            <div class="card">
+                <div class="card-title">사용한 앱</div>
+                <div class="card-value" id="appCount">-</div>
+                <div class="card-sub">오늘 사용한 프로그램</div>
+            </div>
+            <div class="card">
+                <div class="card-title">검색 횟수</div>
+                <div class="card-value" id="searchCount">-</div>
+                <div class="card-sub">오늘 검색한 내용</div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('apps')">앱 사용량</button>
+            <button class="tab" onclick="switchTab('searches')">검색 기록</button>
+            <button class="tab" onclick="switchTab('history')">방문 기록</button>
+            <button class="tab" onclick="switchTab('sessions')">세션 기록</button>
+            <button class="tab" onclick="switchTab('live')">실시간 피드</button>
+        </div>
+
+        <!-- App Usage -->
+        <div id="tab-apps" class="tab-content active">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">앱 사용 시간</div>
+                    <select class="period-select" onchange="loadApps(this.value)">
+                        <option value="1">오늘</option>
+                        <option value="7">7일</option>
+                        <option value="30">30일</option>
+                    </select>
+                </div>
+                <div id="appBars"></div>
+            </div>
+        </div>
+
+        <!-- Searches -->
+        <div id="tab-searches" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">검색 기록</div>
+                    <select class="period-select" onchange="loadSearches(this.value)">
+                        <option value="1">오늘</option>
+                        <option value="7">7일</option>
+                        <option value="30">30일</option>
+                    </select>
+                </div>
+                <div id="searchList"></div>
+            </div>
+        </div>
+
+        <!-- Browser History -->
+        <div id="tab-history" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">방문 기록</div>
+                    <select class="period-select" onchange="loadHistory(this.value)">
+                        <option value="1">오늘</option>
+                        <option value="7">7일</option>
+                    </select>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>시간</th><th>브라우저</th><th>제목</th></tr>
+                        </thead>
+                        <tbody id="historyTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sessions -->
+        <div id="tab-sessions" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">로그인/로그아웃 기록</div>
+                </div>
+                <div id="sessionList"></div>
+            </div>
+        </div>
+
+        <!-- Live Feed -->
+        <div id="tab-live" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">실시간 활동 피드</div>
+                </div>
+                <div class="live-feed" id="liveFeed">
+                    <div class="empty-state">실시간 활동이 여기에 표시됩니다</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let liveFeedStarted = false;
+
+        // SocketIO
+        socket.on('connect', () => {
+            document.getElementById('statusDot').style.background = 'var(--green)';
+            document.getElementById('statusText').textContent = 'Connected';
+        });
+
+        socket.on('disconnect', () => {
+            document.getElementById('statusDot').style.background = 'var(--red)';
+            document.getElementById('statusText').textContent = 'Disconnected';
+        });
+
+        socket.on('activity_update', (data) => {
+            if (data.type === 'app_change') {
+                document.getElementById('currentApp').textContent = data.app || '-';
+                document.getElementById('currentTitle').textContent = data.title || '-';
+            }
+            addLiveFeedItem(data);
+        });
+
+        // Tab switching
+        function switchTab(name) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + name).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // Format time
+        function formatDuration(seconds) {
+            if (!seconds) return '-';
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            if (h > 0) return `${h}시간 ${m}분`;
+            if (m > 0) return `${m}분 ${s}초`;
+            return `${s}초`;
+        }
+
+        function formatTime(isoStr) {
+            if (!isoStr) return '-';
+            const d = new Date(isoStr);
+            return d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function formatDate(isoStr) {
+            if (!isoStr) return '-';
+            const d = new Date(isoStr);
+            return d.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', weekday: 'short' });
+        }
+
+        // Load status
+        async function loadStatus() {
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+
+                document.getElementById('currentApp').textContent = data.current_app || '대기 중...';
+                document.getElementById('currentTitle').textContent = data.current_title || '-';
+
+                if (data.uptime) {
+                    document.getElementById('uptimeValue').textContent = formatDuration(data.uptime);
+                }
+                if (data.session && data.session.login_time) {
+                    document.getElementById('sessionStart').textContent =
+                        '시작: ' + formatTime(data.session.login_time);
+                }
+
+                // Show tunnel URL
+                if (data.tunnel_url) {
+                    document.getElementById('tunnelBanner').style.display = 'block';
+                    const link = document.getElementById('tunnelLink');
+                    link.href = data.tunnel_url;
+                    link.textContent = data.tunnel_url;
+                }
+            } catch (e) {
+                console.error('Status error:', e);
+            }
+        }
+
+        // Load apps
+        async function loadApps(days = 1) {
+            try {
+                const res = await fetch(`/api/apps?days=${days}`);
+                const data = await res.json();
+                const container = document.getElementById('appBars');
+                const summary = data.summary;
+
+                document.getElementById('appCount').textContent = summary.length;
+
+                if (summary.length === 0) {
+                    container.innerHTML = '<div class="empty-state">아직 데이터가 없습니다</div>';
+                    return;
+                }
+
+                const maxSec = summary[0].total_seconds || 1;
+                container.innerHTML = summary.slice(0, 20).map(app => `
+                    <div class="app-bar">
+                        <div class="app-bar-name" title="${escapeHtml(app.app_name)}">${escapeHtml(app.app_name)}</div>
+                        <div class="app-bar-fill">
+                            <div class="app-bar-inner" style="width: ${Math.max(5, (app.total_seconds / maxSec) * 100)}%">
+                                ${formatDuration(app.total_seconds)}
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error('Apps error:', e);
+            }
+        }
+
+        // Load searches
+        async function loadSearches(days = 1) {
+            try {
+                const res = await fetch(`/api/searches?days=${days}`);
+                const data = await res.json();
+                const container = document.getElementById('searchList');
+
+                document.getElementById('searchCount').textContent = data.length;
+
+                if (data.length === 0) {
+                    container.innerHTML = '<div class="empty-state">검색 기록이 없습니다</div>';
+                    return;
+                }
+
+                container.innerHTML = data.slice(0, 50).map(s => `
+                    <div class="search-item">
+                        <div class="search-query">${escapeHtml(s.query)}</div>
+                        <div class="search-meta">
+                            <span class="browser-tag">${s.browser}</span>
+                            ${formatTime(s.timestamp)}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error('Search error:', e);
+            }
+        }
+
+        // Load browser history
+        async function loadHistory(days = 1) {
+            try {
+                const res = await fetch(`/api/history?days=${days}&limit=200`);
+                const data = await res.json();
+                const tbody = document.getElementById('historyTable');
+
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="empty-state">방문 기록이 없습니다</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.slice(0, 100).map(h => `
+                    <tr>
+                        <td>${formatTime(h.timestamp)}</td>
+                        <td><span class="browser-tag">${h.browser}</span></td>
+                        <td title="${escapeHtml(h.url)}">${escapeHtml(h.title || h.url).substring(0, 60)}</td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                console.error('History error:', e);
+            }
+        }
+
+        // Load sessions
+        async function loadSessions() {
+            try {
+                const res = await fetch('/api/sessions?days=30');
+                const data = await res.json();
+                const container = document.getElementById('sessionList');
+
+                if (data.length === 0) {
+                    container.innerHTML = '<div class="empty-state">세션 기록이 없습니다</div>';
+                    return;
+                }
+
+                container.innerHTML = data.map(s => `
+                    <div class="session-item">
+                        <div>
+                            <div class="session-date">${formatDate(s.login_time)}</div>
+                            <div class="session-time">
+                                ${formatTime(s.login_time)} ~ ${s.logout_time ? formatTime(s.logout_time) : '사용 중'}
+                            </div>
+                        </div>
+                        <div class="session-duration">
+                            ${s.duration_seconds ? formatDuration(s.duration_seconds) : '진행 중'}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error('Sessions error:', e);
+            }
+        }
+
+        // Live feed
+        function addLiveFeedItem(data) {
+            const feed = document.getElementById('liveFeed');
+            if (!liveFeedStarted) {
+                feed.innerHTML = '';
+                liveFeedStarted = true;
+            }
+
+            const item = document.createElement('div');
+            item.className = 'live-item';
+
+            let text = '';
+            if (data.type === 'app_change') {
+                text = `<strong>${escapeHtml(data.app)}</strong> — ${escapeHtml(data.title || '')}`;
+            } else if (data.type === 'search') {
+                text = `<span class="browser-tag">${escapeHtml(data.browser)}</span> 검색: <strong>${escapeHtml(data.query)}</strong>`;
+            }
+
+            item.innerHTML = `<div class="time">${formatTime(data.time)}</div>${text}`;
+            feed.insertBefore(item, feed.firstChild);
+
+            // Keep max 50 items
+            while (feed.children.length > 50) {
+                feed.removeChild(feed.lastChild);
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // Initial load & refresh
+        function loadAll() {
+            loadStatus();
+            loadApps();
+            loadSearches();
+            loadHistory();
+            loadSessions();
+        }
+
+        loadAll();
+        setInterval(loadStatus, 5000);      // Status every 5s
+        setInterval(() => loadApps(), 30000); // Apps every 30s
+        setInterval(() => loadSearches(), 30000);
+    </script>
+</body>
+</html>
